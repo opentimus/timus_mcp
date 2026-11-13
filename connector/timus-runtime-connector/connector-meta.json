@@ -1,0 +1,25 @@
+{
+  "name": "Timus Runtime",
+  "name_zh": "Timus Runtime 部落多维表",
+  "name_en": "Timus Runtime",
+  "description": "读写 Timus Runtime 部落中的多维表数据：新增、修改、删除、分页查询与查看记录详情。",
+  "description_zh": "读写 Timus Runtime 部落中的多维表数据：新增、修改、删除、分页查询与查看记录详情。",
+  "description_en": "Read and write multi-dimensional table data in Timus Runtime: add, edit, delete, page query and get record detail.",
+  "source": "timus-runtime",
+  "type": "mcp",
+  "auth_mode": "token",
+  "version": "1.2.0",
+  "minWorkbuddyVersion": "4.23.0",
+  "examples_zh": [
+    "列出 03.TASK.TIMUS 部落 Backlog 表里今天到期的待办",
+    "在 Backlog 表新增一条待办：内容「跟进客户回访」，负责人「张三」",
+    "把 Backlog 表里标题为「跟进客户回访」的记录状态改成完成",
+    "删除 Backlog 表里 id 为 recvar8rksUCiJ 的测试记录"
+  ],
+  "examples_en": [
+    "List backlog items due today in the 03.TASK.TIMUS app",
+    "Add a backlog item titled 'Follow up with customer' assigned to Zhang San",
+    "Mark the backlog item titled 'Follow up with customer' as done",
+    "Delete the test backlog item with id recvar8rksUCiJ"
+  ]
+}

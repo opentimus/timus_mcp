@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "timus-runtime": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["server.js"],
+      "env": {
+        "API_BASE_URL": "${API_BASE_URL}",
+        "CLIENT_TOKEN": "${CLIENT_TOKEN}"
+      },
+      "runtime": {
+        "type": "node",
+        "version": ">=18.0.0"
+      },
+      "timeout": 60000
+    }
+  }
+}

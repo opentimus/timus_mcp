@@ -1,0 +1,67 @@
+# Timus SPMP 语义包：调用 timus-runtime 连接器前的字段与表名映射依据
+# 仅保留系统字段名与字段类型；业务别名不写入本文件，也不传给接口。
+# 表单标识仅作元数据，连接器使用表单名作为 table_name。
+
+schema_version: "1.0.0"
+team_code: 03.SPMP.TIMUS
+connector: timus-runtime
+
+type_policy:
+  AutoNumber: read_only
+  CreatedTime: read_only
+  Lookup: read_only
+  User: read_only
+  Text: writable
+  Number: writable
+  SingleSelect: writable
+
+tables:
+  客户: tblEsGgflMJuYVON
+  项目: tbl4RX2DBQIINfJb
+  收入流水: tbl0jnma19UOdAUh
+  支出流水: tblYgQLNUhDmXXUT
+  配置字: tblcn8PtL4eP4R8m
+
+fields:
+  客户:
+    S.客户ID: AutoNumber
+    S.状态: SingleSelect
+    S.渠道: Text
+    S.客户: Text
+    S.联系方式: Text
+    S.商务: User
+    S.备注: Text
+  项目:
+    S.项目ID: AutoNumber
+    S.状态: SingleSelect
+    S.客户ID: Text
+    S.客户: Lookup
+    S.商务: Lookup
+    S.交付团队: SingleSelect
+    S.项目: Text
+    S.备注: Text
+  收入流水:
+    S.收入流水号: Text
+    创建时间: CreatedTime
+    S.项目ID: Text
+    S.客户: Lookup
+    S.团队: Lookup
+    S.项目: Lookup
+    S.收入类型: SingleSelect
+    S.点数: Number
+    S.备注: Text
+  支出流水:
+    S.支出流水号: Text
+    S.创建时间: CreatedTime
+    S.项目ID: Text
+    S.客户: Lookup
+    S.团队: Lookup
+    S.项目: Lookup
+    S.支出类型: SingleSelect
+    S.点数: Number
+    S.备注: Text
+  配置字:
+    S.配置ID: AutoNumber
+    S.类目: Text
+    S.键: Text
+    S.值: Text
