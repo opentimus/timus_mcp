@@ -1,8 +1,8 @@
 {
   "title": "Timus Runtime 服务配置",
   "title_en": "Timus Runtime Configuration",
-  "description": "填写 Timus Runtime 的服务地址与访问令牌。凭证仅保存在本机 ~/.workbuddy 目录下，不会写入连接器文件。",
-  "description_en": "Provide your Timus Runtime base URL and access token. Credentials are stored locally under ~/.workbuddy only.",
+  "description": "填写 Timus Runtime 的服务地址与访问令牌。生产凭据由 WorkBuddy 连接设置注入 MCP 进程环境变量，专家包、页面与日志不保存凭据；本地调试文件会明文落盘，仅限显式启用，禁止打包/提交，并按已泄露凭据轮换。",
+  "description_en": "Provide your Timus Runtime base URL and access token. Production credentials are injected into the MCP process by WorkBuddy; local debug files are plaintext, must be explicitly enabled, never packaged or committed, and rotated as leaked credentials.",
   "docUrl": "https://open.workbuddy.cn/docs/connector",
   "docLabel": "查看连接器使用说明",
   "fields": [

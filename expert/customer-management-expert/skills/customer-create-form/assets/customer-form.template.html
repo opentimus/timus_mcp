@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>创建客户</title>
+<link rel="icon" href="data:,">
 <style>
   :root {
     --ink: #1d2b3a;
@@ -30,7 +31,7 @@
   .view { display: none; }
   .view.active { display: block; animation: rise .24s ease-out; }
   @keyframes rise {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(1px); }
     to { opacity: 1; transform: translateY(0); }
   }
   .card {
@@ -70,9 +71,8 @@
     box-shadow: 0 0 0 3px rgba(47, 111, 237, .14);
   }
   input[type="text"].invalid { border-color: var(--bad); }
-  .error, .form-error, .copy-note { margin: 6px 0 0; min-height: 16px; color: var(--bad); font-size: 12px; }
+  .error, .form-error { margin: 6px 0 0; min-height: 16px; color: var(--bad); font-size: 12px; }
   .form-error { margin-bottom: 4px; }
-  .copy-note.ok { color: #1f9d6b; }
   .actions { display: flex; gap: 12px; margin-top: 24px; }
   .btn {
     flex: 1;
@@ -90,9 +90,8 @@
   .btn.primary { color: #fff; background: var(--brand); box-shadow: 0 6px 16px rgba(47, 111, 237, .25); }
   .btn.primary:hover { background: var(--brand-dark); }
   .btn.ghost { color: var(--ink); background: #fff; border-color: var(--line); }
-  .btn.ghost:hover { background: #f4f7fb; }
-  .hint { margin: 18px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
-  .steps {
+  .hint { margin: 18px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+  .result {
     margin: 0 0 18px;
     padding: 14px 16px;
     color: var(--muted);
@@ -102,7 +101,7 @@
     font-size: 13px;
     line-height: 1.7;
   }
-  .steps strong { color: var(--ink); }
+  .result strong { color: var(--ink); }
   pre {
     margin: 0;
     padding: 16px;
@@ -134,7 +133,7 @@
     <div class="card">
       <p class="eyebrow">客户管理</p>
       <h1>创建客户</h1>
-      <p class="subtitle">填写客户信息，生成提交载荷；本页不保存凭据、不发起网络请求。</p>
+      <p class="subtitle">填写客户信息后生成提交载荷，本页只生成载荷、不会创建客户记录。<br>不保存凭据、不发起网络请求；想一步创建，请直接在对话里给出客户名称与联系方式。</p>
 
       <form id="customer-form" novalidate>
         <div class="field">
@@ -155,25 +154,25 @@
           <button type="reset" id="reset-btn" class="btn ghost">重置</button>
         </div>
       </form>
-      <p class="hint">标 * 为必填项 · 目标表：客户 · 部落：__APP_NAME__</p>
+      <p class="hint">标 * 为必填项 · 目标表：__TABLE_NAME__ · 部落：__APP_NAME__</p>
     </div>
   </section>
 
   <section id="view-payload" class="view" aria-label="提交载荷">
     <div class="card">
-      <p class="eyebrow">提交载荷</p>
-      <h1>载荷已生成</h1>
-      <div class="steps">
+      <p class="eyebrow">客户管理</p>
+      <h1>提交载荷已生成</h1>
+      <div class="result">
         <strong>下一步：</strong>复制下方 JSON，粘贴回与助手的对话。<br>
-        助手会通过 timus-runtime 连接器的 <code>apaas_add_record</code> 工具核对并提交；<strong>本页不会提交数据</strong>。
+        助手会通过 timus-runtime 连接器的 <code>apaas_add_record</code> 工具核对并提交；<strong>本页不会提交数据</strong>。<br>
+        为什么是两步：连接器由 WorkBuddy 拉起并持有凭据，静态页面无法直接调用它，也不持有任何凭据。<br>
+        想一步创建？直接在对话里给出客户名称与联系方式，助手会一步提交。
       </div>
       <pre id="payload-json" tabindex="0" aria-label="提交载荷 JSON"></pre>
-      <p id="copy-note" class="copy-note" role="status" aria-live="polite"></p>
+      <p id="copy-note" class="hint" role="status" aria-live="polite"></p>
       <div class="actions">
-        <button type="button" class="btn primary" data-action="copy">复制 JSON</button>
+        <button type="button" id="copy-btn" class="btn primary">复制 JSON</button>
         <button type="button" class="btn ghost" data-action="back">返回修改</button>
-      </div>
-      <div class="actions">
         <button type="button" class="btn ghost" data-action="new">清空并新建</button>
       </div>
     </div>
@@ -187,18 +186,19 @@
 
   var CONFIG = {
     appName: "__APP_NAME__",
-    tableName: "客户",
-    fieldCustomer: "S.客户",
-    fieldContact: "S.联系方式"
+    tableName: "__TABLE_NAME__",
+    fieldCustomer: "__FIELD_CUSTOMER__",
+    fieldContact: "__FIELD_CONTACT__"
   };
 
   var VIEWS = ["form", "payload"];
   var form = document.getElementById("customer-form");
   var customerInput = document.getElementById("customer");
   var contactInput = document.getElementById("contact");
-  var payloadBox = document.getElementById("payload-json");
-  var copyNote = document.getElementById("copy-note");
   var formError = document.getElementById("form-error");
+  var payloadJson = document.getElementById("payload-json");
+  var copyNote = document.getElementById("copy-note");
+  var copyBtn = document.getElementById("copy-btn");
 
   function currentView() {
     var name = window.location.hash.replace("#", "");
@@ -232,8 +232,6 @@
     setError("customer", "");
     setError("contact", "");
     formError.textContent = "";
-    copyNote.textContent = "";
-    copyNote.className = "copy-note";
   }
 
   function validate() {
@@ -250,7 +248,7 @@
       }
     });
     if (!valid) {
-      formError.textContent = "请补全必填项后再生成载荷";
+      formError.textContent = "请补全必填项后再生成提交载荷";
       var firstInvalid = document.querySelector("input.invalid");
       if (firstInvalid) { firstInvalid.focus(); }
     }
@@ -268,42 +266,43 @@
     };
   }
 
-  function showCopied(message, ok) {
-    copyNote.textContent = message;
-    copyNote.className = ok ? "copy-note ok" : "copy-note";
+  function renderPayload() {
+    payloadJson.textContent = JSON.stringify(payload(), null, 2);
+    copyNote.textContent = "";
+    copyBtn.textContent = "复制 JSON";
   }
 
   function selectPayload() {
     var range = document.createRange();
-    range.selectNodeContents(payloadBox);
+    range.selectNodeContents(payloadJson);
     var selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    payloadBox.focus();
+    if (selection) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
   }
 
   function copyPayload() {
-    var text = payloadBox.textContent;
+    var text = payloadJson.textContent;
+    function fallback() {
+      selectPayload();
+      copyNote.textContent = "自动复制失败，已选中下方 JSON，请手动复制。";
+      copyBtn.textContent = "手动复制";
+    }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () {
-        showCopied("已复制，请粘贴回对话", true);
-      }).catch(function () {
-        fallbackCopy(text);
-      });
+        copyNote.textContent = "已复制，粘贴回与助手的对话即可。";
+        copyBtn.textContent = "复制 JSON";
+      }).catch(fallback);
     } else {
-      fallbackCopy(text);
+      fallback();
     }
   }
 
-  function fallbackCopy(text) {
-    selectPayload();
-    var ok = false;
-    try {
-      ok = document.execCommand("copy");
-    } catch (ignored) {
-      ok = false;
-    }
-    showCopied(ok ? "已复制，请粘贴回对话" : "复制失败，请手动选中上方 JSON 复制", ok);
+  function clearPayload() {
+    payloadJson.textContent = "";
+    copyNote.textContent = "";
+    copyBtn.textContent = "复制 JSON";
   }
 
   form.addEventListener("submit", function (event) {
@@ -312,13 +311,13 @@
       navigate("form");
       return;
     }
-    payloadBox.textContent = JSON.stringify(payload(), null, 2);
-    clearErrors();
+    renderPayload();
     navigate("payload");
   });
 
   form.addEventListener("reset", function () {
     clearErrors();
+    clearPayload();
     navigate("form");
     setTimeout(function () { customerInput.focus(); }, 0);
   });
@@ -330,17 +329,16 @@
     });
   });
 
+  copyBtn.addEventListener("click", copyPayload);
+
   document.addEventListener("click", function (event) {
-    var action = event.target.getAttribute && event.target.getAttribute("data-action");
-    if (action === "copy") {
-      copyPayload();
-    } else if (action === "back") {
+    if (!event.target || !event.target.getAttribute) { return; }
+    var action = event.target.getAttribute("data-action");
+    if (action === "back") {
       navigate("form");
-      setTimeout(function () { customerInput.focus(); }, 0);
     } else if (action === "new") {
       form.reset();
-      payloadBox.textContent = "";
-      navigate("form");
+      clearPayload();
     }
   });
 

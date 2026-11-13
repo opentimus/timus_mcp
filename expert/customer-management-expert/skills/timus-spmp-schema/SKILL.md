@@ -13,7 +13,7 @@ version: 1.0.0
 - 需要确认某张表有哪些字段、字段是什么类型、是否可写；
 - 准备调用 `apaas_add_record`、`apaas_edit_record`、`apaas_page_records` 等工具，需要准确的 `app_name`、`table_name` 与 `fields[].name`；
 - 用户说的是业务词（如「项目集」「收入流水」），需要落到系统字段名；
-- `customer-create-form` 等上游 Skill 生成提交载荷之前。
+- `customer-create-form` 等上游 Skill 调用连接器工具或生成零凭证载荷页面之前（字段名由本语义包编译期注入）。
 
 ## 唯一字段来源
 
@@ -91,4 +91,5 @@ python3 <skill-dir>/scripts/resolve_schema.py \
 
 - `references/timus-spmp.yaml`：5 张表、37 个系统字段、7 条类型策略。
 - `scripts/schema_lib.py`：受限 YAML 解析、类型策略与参数校验（纯标准库）。
+- 解析限制：`schema_lib.py` 按行首缩进读取键值，并把行内第一个 `#` 视为注释起点；值中不能包含井号字面量，也不支持列表语法、引号包裹的井号或跨行结构。扩展语义包前先确认该限制。
 - `scripts/resolve_schema.py`：命令行入口，输出工具参数或可读错误。

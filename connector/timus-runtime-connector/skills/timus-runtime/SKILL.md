@@ -7,7 +7,7 @@ author: Timus
 
 # Timus Runtime 部落多维表 Skill
 
-通过 MCP 工具读写 Timus Runtime 部落中的多维表数据。连接器已内置服务地址与访问令牌，无需在对话中传递凭证，也不要把 token 写入对话或文件。
+通过 MCP 工具读写 Timus Runtime 部落中的多维表数据。服务地址与访问令牌由 WorkBuddy 的 timus-runtime 连接设置表单注入 MCP 进程环境变量（`API_BASE_URL` / `CLIENT_TOKEN`）；不在对话、文件、页面或日志中传递或回显凭据。本地 `.env.local` 默认不读取，仅在显式 `--local-env` 时用于本地调试，且按已泄露凭据轮换并移出工作区。
 
 ## 可用工具
 

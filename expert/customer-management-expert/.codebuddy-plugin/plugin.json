@@ -47,6 +47,6 @@
   "quickPrompts": [
     { "en": "Help me organize customer profiles and build a tiered follow-up plan", "zh": "帮我梳理客户档案并建立客户分层跟进方案" },
     { "en": "Create a win-back plan for an at-risk customer", "zh": "为流失风险客户制定一份挽回计划" },
-    { "en": "Create a new customer record or generate a customer entry form", "zh": "创建客户记录或生成客户录入页面" }
+    { "en": "Create a new customer record or generate a credential-free entry form", "zh": "创建客户记录或生成零凭证录入页面" }
   ]
 }

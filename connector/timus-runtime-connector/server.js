@@ -31,8 +31,9 @@ const PATHS = {
  * ------------------------------------------------------------------ */
 
 /**
- * 本地调试兜底：读取与 server.js 同目录的 .env.local。
- * 该文件已在 .gitignore 中忽略，禁止打包/提交；WorkBuddy 注入的环境变量优先。
+ * 本地调试兜底：仅在显式传入 --local-env 时读取同目录 .env.local。
+ * 默认关闭；生产凭据只由 WorkBuddy 连接设置注入进程环境变量。
+ * .env.local 已被 .gitignore 忽略，禁止打包/提交，且应按已泄露凭据轮换。
  */
 function loadLocalEnv() {
   const file = path.join(__dirname, '.env.local');
@@ -70,21 +71,46 @@ function normalizeToken(raw) {
 }
 
 function maskToken(token) {
-  if (!token) return '';
-  if (token.length <= 8) return '****';
-  return token.slice(0, 4) + '****';
+  return token ? '****' : '';
+}
+
+function maskHost(raw) {
+  try {
+    return new URL(raw).protocol + '//***';
+  } catch (_) {
+    return '(已配置)';
+  }
+}
+
+function isUnresolved(value) {
+  return typeof value === 'string' && /^\$\{[A-Z_]+\}$/.test(value.trim());
+}
+
+function redactText(value, maxLen) {
+  let text = String(value === undefined || value === null ? '' : value);
+  text = text.replace(/Bearer\s+[A-Za-z0-9._+\/=-]+/gi, 'Bearer ****');
+  text = text.replace(
+    /["']?(client_token|access_token|token|authorization|secret)["']?\s*[:=]\s*["']?[A-Za-z0-9._+\/=-]{8,}["']?/gi,
+    '$1=****'
+  );
+  const limit = maxLen || 300;
+  return text.length > limit ? text.slice(0, limit) + '…（已截断）' : text;
 }
 
 function getConfig() {
+  const rawBase = (process.env.API_BASE_URL || '').trim();
+  const rawToken = (process.env.CLIENT_TOKEN || '').trim();
+  const unresolved = isUnresolved(rawBase) || isUnresolved(rawToken);
   return {
-    baseUrl: normalizeBaseUrl(process.env.API_BASE_URL),
-    token: normalizeToken(process.env.CLIENT_TOKEN),
+    baseUrl: unresolved ? '' : normalizeBaseUrl(rawBase),
+    token: unresolved ? '' : normalizeToken(rawToken),
+    unresolved,
     timeout: Number(process.env.REQUEST_TIMEOUT_MS) > 0 ? Number(process.env.REQUEST_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS
   };
 }
 
 function log(message) {
-  process.stderr.write('[timus-runtime] ' + message + '\n');
+  process.stderr.write('[timus-runtime] ' + redactText(message, 500) + '\n');
 }
 
 /* ------------------------------------------------------------------ *
@@ -94,19 +120,51 @@ function log(message) {
 const HINTS = {
   missing_base_url: '请在连接器设置中填写「服务地址」（形如 https://your-domain.com，不要带 /api 路径）。',
   missing_token: '请在连接器设置中填写「访问令牌」（Bearer 之后的 client_token）。',
+  placeholder_config:
+    '连接设置未生效（检测到未替换的 ${...} 占位符），请在 WorkBuddy 的 timus-runtime 连接设置中填写服务地址与访问令牌。',
   unauthorized: '访问令牌无效或已过期，请在连接器设置中更新「访问令牌」后重试。',
   forbidden: '当前令牌没有该部落/表的访问权限，请确认令牌所属账号的权限范围。',
   not_found: '接口不存在，请确认「服务地址」是否正确（不要包含 /api 前缀）。',
+  timeout: '请求超时，请检查网络连通性或适当增大 REQUEST_TIMEOUT_MS。',
+  response_stream_error: '响应流中断，请稍后重试；不要重复提交同一条写入请求。',
+  response_aborted: '响应在传输过程中被中断，请稍后重试；不要重复提交同一条写入请求。',
   kits_lowcode_error_table_config_not_found:
     '部落编码或表名在该集群下没有配置，请检查 app_name 与 table_name 是否与平台配置一致。'
 };
+
+function extractBodyError(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const rawCode = typeof data.code === 'string' ? data.code.trim() : '';
+  const successCode = ['0', '200', 'ok', 'success'].includes(rawCode.toLowerCase());
+  const code =
+    typeof data.errorCode === 'string' && data.errorCode.trim()
+      ? data.errorCode.trim()
+      : rawCode && !successCode && data.success !== true
+        ? rawCode
+        : '';
+  const failedByFlag = data.success === false;
+  if (!code && !failedByFlag) return null;
+  return {
+    errorPath: data.errorPath,
+    errorCode: code || 'upstream_failure',
+    errorMessage: data.errorMessage || data.message || '',
+    traceId: data.traceId
+  };
+}
 
 /**
  * @returns {Promise<{ok: boolean, status: number, data: any, error?: object}>}
  */
 function callApi({ path, query, body }) {
-  const { baseUrl, token, timeout } = getConfig();
+  const { baseUrl, token, timeout, unresolved } = getConfig();
 
+  if (unresolved) {
+    return Promise.resolve({
+      ok: false,
+      status: 0,
+      error: { errorCode: 'placeholder_config', errorMessage: HINTS.placeholder_config }
+    });
+  }
   if (!baseUrl) {
     return Promise.resolve({
       ok: false,
@@ -129,7 +187,7 @@ function callApi({ path, query, body }) {
     return Promise.resolve({
       ok: false,
       status: 0,
-      error: { errorCode: 'invalid_base_url', errorMessage: '服务地址格式不合法：' + baseUrl }
+      error: { errorCode: 'invalid_base_url', errorMessage: '服务地址格式不合法' }
     });
   }
 
@@ -153,7 +211,7 @@ function callApi({ path, query, body }) {
   }
 
   const transport = target.protocol === 'http:' ? http : https;
-  log('POST ' + target.origin + target.pathname + ' token=' + maskToken(token));
+  log('POST ' + target.pathname + ' token=' + (token ? maskToken(token) : '(未配置)'));
 
   return new Promise((resolve) => {
     let settled = false;
@@ -175,6 +233,23 @@ function callApi({ path, query, body }) {
       (res) => {
         const chunks = [];
         res.on('data', (chunk) => chunks.push(chunk));
+        res.on('aborted', () => {
+          finish({
+            ok: false,
+            status: 0,
+            error: { errorCode: 'response_aborted', errorMessage: HINTS.response_aborted }
+          });
+        });
+        res.on('error', (err) => {
+          finish({
+            ok: false,
+            status: 0,
+            error: {
+              errorCode: 'response_stream_error',
+              errorMessage: redactText('响应流中断：' + (err && err.message ? err.message : String(err)))
+            }
+          });
+        });
         res.on('end', () => {
           const text = Buffer.concat(chunks).toString('utf8').trim();
           let data = text;
@@ -189,7 +264,7 @@ function callApi({ path, query, body }) {
           }
 
           const status = res.statusCode || 0;
-          const bodyError = data && typeof data === 'object' && typeof data.errorCode === 'string' && data.errorCode ? data : null;
+          const bodyError = extractBodyError(data);
 
           if (status < 200 || status >= 300 || bodyError) {
             const error = bodyError
@@ -201,7 +276,7 @@ function callApi({ path, query, body }) {
                 }
               : {
                   errorCode: status === 401 ? 'unauthorized' : status === 403 ? 'forbidden' : status === 404 ? 'not_found' : 'http_' + status,
-                  errorMessage: typeof data === 'string' ? data.slice(0, 500) : '接口返回 HTTP ' + status
+                  errorMessage: typeof data === 'string' ? redactText(data, 500) : '接口返回 HTTP ' + status
                 };
             if (!error.errorMessage && error.errorCode && HINTS[error.errorCode]) {
               error.errorMessage = HINTS[error.errorCode];
@@ -216,16 +291,21 @@ function callApi({ path, query, body }) {
     );
 
     req.setTimeout(timeout, () => {
-      req.destroy(new Error('请求超时（' + timeout + 'ms）'));
+      const err = new Error('请求超时（' + timeout + 'ms）');
+      err.code = 'ETIMEDOUT';
+      req.destroy(err);
     });
 
     req.on('error', (err) => {
+      const timedOut = Boolean(err && (err.code === 'ETIMEDOUT' || /请求超时/.test(err.message || '')));
       finish({
         ok: false,
         status: 0,
         error: {
-          errorCode: 'network_error',
-          errorMessage: '无法连接 ' + target.origin + '：' + (err && err.message ? err.message : String(err))
+          errorCode: timedOut ? 'timeout' : 'network_error',
+          errorMessage: timedOut
+            ? HINTS.timeout
+            : redactText('无法连接目标服务：' + (err && err.message ? err.message : String(err)))
         }
       });
     });
@@ -335,11 +415,10 @@ function mapSortFields(list) {
 
 function mapReturnFields(list) {
   return list.map((item, index) => {
-    const name = typeof item === 'string' ? item : item && item.name;
-    if (typeof name !== 'string' || !name.trim()) {
-      throw new ToolError('return_fields[' + index + '] 必须是字段名字符串，或形如 {"name": "sys.to_do"} 的对象');
+    if (typeof item !== 'string' || !item.trim()) {
+      throw new ToolError('return_fields[' + index + '] 必须是字段名字符串');
     }
-    return { name };
+    return { name: item.trim() };
   });
 }
 
@@ -351,10 +430,10 @@ function formatError(status, error) {
   const code = (error && error.errorCode) || 'unknown_error';
   const lines = [];
   lines.push(status ? '调用 Timus Runtime 接口失败（HTTP ' + status + '）' : '无法调用 Timus Runtime 接口');
-  if (error && error.errorMessage) lines.push('原因：' + error.errorMessage);
-  if (error && error.errorPath) lines.push('路径：' + error.errorPath);
+  if (error && error.errorMessage) lines.push('原因：' + redactText(error.errorMessage));
+  if (error && error.errorPath) lines.push('路径：' + redactText(error.errorPath));
   lines.push('错误码：' + code);
-  if (error && error.traceId) lines.push('traceId：' + error.traceId);
+  if (error && error.traceId) lines.push('traceId：' + redactText(error.traceId));
   const hint = HINTS[code];
   if (hint && hint !== (error && error.errorMessage)) lines.push('建议：' + hint);
   return lines.join('\n');
@@ -541,14 +620,14 @@ const TOOLS = [
         table_name: TABLE_FIELD,
         page_num: { type: 'string', description: '页码，从 1 开始（飞书数据源续页时传 page_token）' },
         page_size: { type: 'string', description: '每页条数，如 10、20、50' },
-        page_token: { type: 'string', description: '飞书数据源上一页返回的 pageToken，传入后优先于 page_num' },
+        page_token: { type: 'string', description: '飞书数据源上一页返回的 pageToken，独立透传，不与 page_num 混用' },
         conjunction: { type: 'string', enum: ['AND', 'OR'], description: '多个查询条件的连接方式，默认 AND' },
         query_fields: QUERY_FIELDS,
         composite_query: COMPOSITE_QUERY,
         sort_fields: SORT_FIELDS,
         return_fields: {
           type: 'array',
-          description: '需要返回的字段名列表；省略则按服务端默认字段返回',
+          description: '需要返回的字段名字符串数组；省略则按服务端默认字段返回',
           items: { type: 'string', description: '表字段名，如 sys.to_do' }
         }
       },
@@ -559,7 +638,7 @@ const TOOLS = [
       requireStrings(args, ['app_name', 'table_name', 'page_size']);
 
       const pageToken = typeof args.page_token === 'string' && args.page_token.trim() ? args.page_token.trim() : '';
-      const pageNum = pageToken || (typeof args.page_num === 'string' && args.page_num.trim() ? args.page_num.trim() : '1');
+      const pageNum = typeof args.page_num === 'string' && args.page_num.trim() ? args.page_num.trim() : '1';
 
       const record = {};
       if (args.conjunction) {
@@ -583,9 +662,12 @@ const TOOLS = [
       const returnFields = optionalArray(args, 'return_fields');
       if (returnFields) record.payloadFieldList = mapReturnFields(returnFields);
 
+      const query = { pageNum, pageSize: args.page_size };
+      if (pageToken) query.pageToken = pageToken;
+
       return callApi({
         path: PATHS.page,
-        query: { pageNum, pageSize: args.page_size },
+        query,
         body: { appName: args.app_name, tableName: args.table_name, record }
       });
     }
@@ -643,8 +725,8 @@ function serializeToolResult(response) {
   }
 
   const data = response.data;
-  const text = data === null || data === undefined ? '{"data":null}' : typeof data === 'string' ? data : JSON.stringify(data);
-  return { content: [{ type: 'text', text }] };
+  const raw = data === null || data === undefined ? '{"data":null}' : typeof data === 'string' ? data : JSON.stringify(data);
+  return { content: [{ type: 'text', text: redactText(raw, 4000) }] };
 }
 
 async function handleToolsCall(id, params) {
@@ -676,7 +758,7 @@ async function handleToolsCall(id, params) {
     }
     log('工具 ' + name + ' 执行异常：' + (err && err.stack ? err.stack : err));
     sendResult(id, {
-      content: [{ type: 'text', text: '工具执行异常：' + (err && err.message ? err.message : String(err)) }],
+      content: [{ type: 'text', text: '工具执行异常：' + redactText(err && err.message ? err.message : String(err)) }],
       isError: true
     });
   }
@@ -736,7 +818,7 @@ function start() {
   const config = getConfig();
   log(
     'MCP server 已启动 baseUrl=' +
-      (config.baseUrl || '(未配置)') +
+      (config.baseUrl ? maskHost(config.baseUrl) : '(未配置)') +
       ' token=' +
       (config.token ? maskToken(config.token) : '(未配置)')
   );
@@ -771,8 +853,9 @@ function start() {
 }
 
 function main() {
-  loadLocalEnv();
   const argv = process.argv.slice(2);
+  // 默认不读取本地凭据文件；仅本地调试显式启用。
+  if (argv.includes('--local-env')) loadLocalEnv();
   if (argv.includes('--version') || argv.includes('-v')) {
     process.stdout.write(SERVER_NAME + ' ' + SERVER_VERSION + '\n');
     return;
@@ -782,11 +865,14 @@ function main() {
       [
         'Timus Runtime MCP Server（stdio）',
         '',
-        '通常由 WorkBuddy 自动启动。手动运行：',
+        '通常由 WorkBuddy 自动启动；服务地址与访问令牌由连接设置注入进程环境变量。',
         '  API_BASE_URL=https://your-domain.com CLIENT_TOKEN=xxx node server.js',
-        '  或在 server.js 同目录放置 .env.local（仅本地调试，已被 git 忽略）',
+        '  --local-env          显式读取同目录 .env.local（默认关闭，仅本地调试）',
         '',
-        '环境变量（优先级高于 .env.local）：',
+        '凭据治理：生产凭据只由 WorkBuddy 连接设置提供，不写入对话、文件或产物；',
+        '本地 .env.local 会明文落盘，按已泄露凭据轮换并移出工作区。',
+        '',
+        '环境变量：',
         '  API_BASE_URL        服务地址（必填，不带 /api 前缀）',
         '  CLIENT_TOKEN        访问令牌（必填，无需 Bearer 前缀）',
         '  REQUEST_TIMEOUT_MS  请求超时毫秒数，默认 60000'
