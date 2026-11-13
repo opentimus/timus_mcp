@@ -2,8 +2,8 @@
   "mcpServers": {
     "timus-runtime": {
       "type": "stdio",
-      "command": "node",
-      "args": ["server.js"],
+      "command": "npx",
+      "args": ["-y", "timus-runtime-mcp@1.3.0"],
       "env": {
         "API_BASE_URL": "${API_BASE_URL}",
         "CLIENT_TOKEN": "${CLIENT_TOKEN}"
@@ -12,6 +12,7 @@
         "type": "node",
         "version": ">=18.0.0"
       },
+      "npmRegistry": "https://registry.npmmirror.com",
       "timeout": 60000
     }
   }

@@ -5,8 +5,15 @@
 # Skill 生成的临时页面
 **/customer-create.html
 
-# IDE 生成的计划文档（含内部域名等历史标识，不入库）
-.codebuddy/plans/
+# IDE 生成的计划文档与本地状态（含内部域名等标识，不入库）
+**/.codebuddy/
+
+# 连接器出包产物与 npm 打包残留（可用 scripts/pack-connector.mjs 重建）
+**/dist/
+**/*.tgz
 
 # 系统文件
 .DS_Store
+
+# 凭据归档目录（含明文令牌，禁止入库）
+.secrets/

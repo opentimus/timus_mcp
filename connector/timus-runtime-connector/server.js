@@ -14,7 +14,7 @@ const path = require('path');
 const readline = require('readline');
 
 const SERVER_NAME = 'timus-runtime';
-const SERVER_VERSION = '1.2.0';
+const SERVER_VERSION = '1.3.0';
 const DEFAULT_PROTOCOL_VERSION = '2024-11-05';
 const DEFAULT_TIMEOUT_MS = 60000;
 
