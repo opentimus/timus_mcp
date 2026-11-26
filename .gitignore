@@ -1,19 +1,11 @@
-# 本地凭据配置（含令牌，禁止入库）
+# 本地凭据
 **/.mcp.json
 **/.env.local
+.secrets/
 
-# Skill 生成的临时页面
-**/customer-create.html
-
-# IDE 生成的计划文档与本地状态（含内部域名等标识，不入库）
-**/.codebuddy/
-
-# 连接器出包产物与 npm 打包残留（可用 scripts/pack-connector.mjs 重建）
+# 生成物 / 本地状态
 **/dist/
 **/*.tgz
-
-# 系统文件
+**/.codebuddy/
+**/customer-create.html
 .DS_Store
-
-# 凭据归档目录（含明文令牌，禁止入库）
-.secrets/

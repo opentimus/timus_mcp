@@ -1,25 +1,21 @@
 {
   "name": "Timus Runtime",
-  "name_zh": "Timus 部落多维表",
+  "name_zh": "Timus Runtime 组织元数据",
   "name_en": "Timus Runtime",
-  "description": "读写 Timus Runtime 部落中的多维表数据：新增、修改、删除、分页查询与查看记录详情。",
-  "description_zh": "读写 Timus Runtime 部落中的多维表数据：新增、修改、删除、分页查询与查看记录详情。",
-  "description_en": "Read and write Timus Runtime table records: query, create, update, delete, view detail.",
+  "description": "读写 Timus Runtime 组织元数据：查询、新增、修改、删除与查看详情。",
+  "description_zh": "读写 Timus Runtime 组织元数据：查询、新增、修改、删除与查看详情。",
+  "description_en": "Read and write Timus Runtime organization metadata: query, create, update, delete, view detail.",
   "source": "timus-runtime",
   "type": "mcp",
   "auth_mode": "token",
   "version": "1.3.0",
   "minWorkbuddyVersion": "5.0.0",
   "examples_zh": [
-    "在 03.SPMP.TIMUS 部落的客户表新增一条记录：客户「远景科技」，联系方式「010-88886666」",
-    "列出 03.SPMP.TIMUS 部落项目表里状态为「进行中」的项目",
-    "把 03.SPMP.TIMUS 部落客户表里客户为「远景科技」的记录状态改成「已签约」",
-    "删除 03.SPMP.TIMUS 部落客户表里 id 为 recvar8rksUCiJ 的测试记录"
+    "在 03.SPMP.TIMUS 组织客户表新增记录：客户「远景科技」，联系方式「010-88886666」",
+    "列出 03.SPMP.TIMUS 组织项目表中状态为「进行中」的项目"
   ],
   "examples_en": [
-    "Add a customer record named 'Yuanjing Tech' with phone '010-88886666' to the customer table",
-    "List projects with status 'in progress' in the project table",
-    "Mark the customer record 'Yuanjing Tech' as signed",
-    "Delete the test customer record with id recvar8rksUCiJ"
+    "Add a customer record 'Yuanjing Tech' with phone '010-88886666'",
+    "List projects with status 'in progress'"
   ]
 }
